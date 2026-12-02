@@ -7,7 +7,7 @@ import { useNotifications } from "@digitalaidseattle/core";
 import { Breadcrumbs, Button, Card, CardContent, CardHeader, CircularProgress, IconButton, Stack, Typography } from '@mui/material';
 
 // project import
-import { runEdgeJob, useRunningJobs } from "../utils/edgeJobs";
+import { EdgeFunctionRunner, useRunningFunctions } from "../utils/edgeFunctionRunner";
 
 type EdgeJob = {
     functionName: string;
@@ -16,38 +16,52 @@ type EdgeJob = {
     body?: Record<string, unknown>;
 };
 
+type EdgeJobGroup = {
+    category: string;
+    jobs: EdgeJob[];
+};
+
 // Each group is separated by a divider on the page
-const JOB_GROUPS: EdgeJob[][] = [
-    [
-        { functionName: "legislator-services", label: "Load legislators", buttonText: "Edge load Legislators" },
-        { functionName: "legislator-info-service", label: "Load legislator info", buttonText: "Edge load Legislator Info" },
-    ],
-    [
-        { functionName: "committee-info-service", label: "Load committees", buttonText: "Edge Load Committees" },
-        { functionName: "committee-membership-service", label: "Load committee members", buttonText: "Edge Load Committee Members" },
-        { functionName: "committee-leadership-service", label: "Load committee leadership", buttonText: "Edge Load Committee Leadership" },
-        { functionName: "committee-referral-service", label: "Load committee referrals", buttonText: "Edge Load Committee Referrals" },
-        { functionName: "committee-incommittee-service", label: "Load committee in-committee information", buttonText: "Edge Load Committee In-Committee" },
-    ],
-    [
-        { functionName: "legislation-info-service", label: "Load bills", buttonText: "Edge load Bills", body: { year: 2026 } },
-        { functionName: "legislation-detail-service", label: "Load bill details", buttonText: "Edge load Bill Details" },
-        { functionName: "legislation-committee-service", label: "Load bill committees", buttonText: "Edge load Bill Committee" },
-        { functionName: "legislation-sponsors-service", label: "Load bill sponsors", buttonText: "Edge load Bill Sponsors" },
-        { functionName: "legislation-hearings-service", label: "Load bill hearings", buttonText: "Edge load Bill Hearings" },
-    ],
+const JOB_GROUPS: EdgeJobGroup[] = [
+    {
+        category: "Legislators",
+        jobs: [
+            { functionName: "legislator-services", label: "Load legislators", buttonText: "Edge load Legislators" },
+            { functionName: "legislator-info-service", label: "Load legislator info", buttonText: "Edge load Legislator Info" },
+        ],
+    },
+    {
+        category: "Committees",
+        jobs: [
+            { functionName: "committee-info-service", label: "Load committees", buttonText: "Edge Load Committees" },
+            { functionName: "committee-membership-service", label: "Load committee members", buttonText: "Edge Load Committee Members" },
+            { functionName: "committee-leadership-service", label: "Load committee leadership", buttonText: "Edge Load Committee Leadership" },
+            { functionName: "committee-referral-service", label: "Load committee referrals", buttonText: "Edge Load Committee Referrals" },
+            { functionName: "committee-incommittee-service", label: "Load committee in-committee information", buttonText: "Edge Load Committee In-Committee" },
+        ],
+    },
+    {
+        category: "Bills",
+        jobs: [
+            { functionName: "legislation-info-service", label: "Load bills", buttonText: "Edge load Bills", body: { year: 2026 } },
+            { functionName: "legislation-detail-service", label: "Load bill details", buttonText: "Edge load Bill Details" },
+            { functionName: "legislation-committee-service", label: "Load bill committees", buttonText: "Edge load Bill Committee" },
+            { functionName: "legislation-sponsors-service", label: "Load bill sponsors", buttonText: "Edge load Bill Sponsors" },
+            { functionName: "legislation-hearings-service", label: "Load bill hearings", buttonText: "Edge load Bill Hearings" },
+        ],
+    },
 ];
 
 // ==============================|| ADMIN PAGE ||============================== //
 
 export const AdminPage = () => {
     // Only the running job's button is disabled, so the rest of the app stays usable
-    const running = useRunningJobs();
+    const running = useRunningFunctions();
     const notify = useNotifications();
 
     async function runJob(job: EdgeJob): Promise<void> {
         try {
-            const data = await runEdgeJob(job.functionName, job.body);
+            const data = await EdgeFunctionRunner.getInstance().run(job.functionName, job.body);
             notify.success(`${job.label}: ${data}`)
         }
         catch (error) {
@@ -66,9 +80,9 @@ export const AdminPage = () => {
             <CardContent>
                 <Stack>
                     {JOB_GROUPS.map((group, index) => (
-                        <Fragment key={index}>
+                        <Fragment key={group.category}>
                             {index > 0 && <hr />}
-                            {group.map(job => {
+                            {group.jobs.map(job => {
                                 const isRunning = running.includes(job.functionName);
                                 return (
                                     <Button
