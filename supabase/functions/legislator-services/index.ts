@@ -43,8 +43,9 @@ Deno.serve(async (req) => {
     const sched: UpdateSchedule = await updateScheduleDAO
       .getByName('legislator_update');
 
-    if (sched.next_update.getTime() > new Date().getTime()) {
-      return notDueResponse(origin, sched);
+    const notDue = notDueResponse(origin, sched);
+    if (notDue) {
+      return notDue;
     }
 
     const biennium = await getCurrentBiennium();

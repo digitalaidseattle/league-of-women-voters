@@ -49,8 +49,9 @@ Deno.serve(async (req) => {
 
     console.log('legislation-hearings-service', sched);
 
-    if (sched.next_update.getTime() > new Date().getTime()) {
-      return notDueResponse(origin, sched);
+    const notDue = notDueResponse(origin, sched);
+    if (notDue) {
+      return notDue;
     }
 
     const billsDao = BillsDAO.getInstance();

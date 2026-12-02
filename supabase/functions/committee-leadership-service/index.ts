@@ -81,8 +81,9 @@ Deno.serve(async (req) => {
 
     const sched = await updateScheduleDAO.getByName('committee_leadership');
 
-    if (sched.next_update.getTime() > new Date().getTime()) {
-      return notDueResponse(origin, sched);
+    const notDue = notDueResponse(origin, sched);
+    if (notDue) {
+      return notDue;
     }
 
     const entities = await dao.findLastUpdateBefore(sched.next_update, 'leadership_update');

@@ -82,8 +82,9 @@ Deno.serve(async (req) => {
 
     const sched = await updateScheduleDAO.getByName('legislator_info');
 
-    if (sched.next_update.getTime() > new Date().getTime()) {
-      return notDueResponse(origin, sched);
+    const notDue = notDueResponse(origin, sched);
+    if (notDue) {
+      return notDue;
     }
 
     const entities = await sponsorDAO.findLastUpdateBefore(sched.next_update, 'info_update');

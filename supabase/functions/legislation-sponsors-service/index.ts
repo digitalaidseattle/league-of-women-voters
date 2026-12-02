@@ -43,8 +43,9 @@ Deno.serve(async (req) => {
     const sched: UpdateSchedule = await updateScheduleDAO
       .getByName('bill_sponsors_update');
 
-    if (sched.next_update.getTime() > new Date().getTime()) {
-      return notDueResponse(origin, sched);
+    const notDue = notDueResponse(origin, sched);
+    if (notDue) {
+      return notDue;
     }
 
     const billsDao = BillsDAO.getInstance();
