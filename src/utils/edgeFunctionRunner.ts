@@ -23,6 +23,10 @@ export class EdgeFunctionRunner {
 
     private running = new Set<string>();
     private listeners = new Set<() => void>();
+    // The call in progress (or waiting its turn) for each function
+    private inFlight = new Map<string, Promise<unknown>>();
+    // The last call added to each queue; the next call in that queue waits for it
+    private queues = new Map<string, Promise<unknown>>();
 
     private setRunning(functionName: string, isRunning: boolean): void {
         if (isRunning) {
@@ -33,19 +37,44 @@ export class EdgeFunctionRunner {
         this.listeners.forEach(listener => listener());
     }
 
-    // Invokes an edge function and returns its reply; throws if the call fails
-    async run(functionName: string, body?: Record<string, unknown>): Promise<unknown> {
+    // Invokes an edge function and returns its reply; throws if the call fails.
+    // Calling a function that is already running returns that call instead of starting another.
+    // Functions with the same queue name run one after another, never at the same time.
+    run(functionName: string, body?: Record<string, unknown>, queue?: string): Promise<unknown> {
+        const existing = this.inFlight.get(functionName);
+        if (existing) {
+            return existing;
+        }
+
         this.setRunning(functionName, true);
-        try {
-            const { data, error } = await SupabaseConfiguration.getInstance()
-                .getSupabaseClient().functions
-                .invoke(functionName, body ? { body } : undefined);
-            if (error) throw error;
-            return data;
+        // A failed earlier job in the queue does not stop the next one
+        const previous = (queue && this.queues.get(queue)) || Promise.resolve();
+        const call = previous
+            .catch(() => undefined)
+            .then(() => this.invoke(functionName, body))
+            .finally(() => {
+                this.inFlight.delete(functionName);
+                this.setRunning(functionName, false);
+            });
+
+        this.inFlight.set(functionName, call);
+        if (queue) {
+            this.queues.set(queue, call);
+            call.catch(() => undefined).then(() => {
+                if (this.queues.get(queue) === call) {
+                    this.queues.delete(queue);
+                }
+            });
         }
-        finally {
-            this.setRunning(functionName, false);
-        }
+        return call;
+    }
+
+    private async invoke(functionName: string, body?: Record<string, unknown>): Promise<unknown> {
+        const { data, error } = await SupabaseConfiguration.getInstance()
+            .getSupabaseClient().functions
+            .invoke(functionName, body ? { body } : undefined);
+        if (error) throw error;
+        return data;
     }
 
     getRunning(): string[] {

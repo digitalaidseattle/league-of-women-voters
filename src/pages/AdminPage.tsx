@@ -19,6 +19,8 @@ type EdgeJob = {
 type EdgeJobGroup = {
     category: string;
     jobs: EdgeJob[];
+    // Jobs in a sequential group wait for each other, because they write the same rows
+    sequential?: boolean;
 };
 
 // Each group is separated by a divider on the page
@@ -42,6 +44,7 @@ const JOB_GROUPS: EdgeJobGroup[] = [
     },
     {
         category: "Bills",
+        sequential: true,
         jobs: [
             { functionName: "legislation-info-service", label: "Load bills", buttonText: "Edge load Bills", body: { year: 2026 } },
             { functionName: "legislation-detail-service", label: "Load bill details", buttonText: "Edge load Bill Details" },
@@ -59,9 +62,10 @@ export const AdminPage = () => {
     const running = useRunningFunctions();
     const notify = useNotifications();
 
-    async function runJob(job: EdgeJob): Promise<void> {
+    async function runJob(job: EdgeJob, group: EdgeJobGroup): Promise<void> {
         try {
-            const data = await EdgeFunctionRunner.getInstance().run(job.functionName, job.body);
+            const queue = group.sequential ? group.category : undefined;
+            const data = await EdgeFunctionRunner.getInstance().run(job.functionName, job.body, queue);
             notify.success(`${job.label}: ${data}`)
         }
         catch (error) {
@@ -87,7 +91,7 @@ export const AdminPage = () => {
                                 return (
                                     <Button
                                         key={job.functionName}
-                                        onClick={() => runJob(job)}
+                                        onClick={() => runJob(job, group)}
                                         disabled={isRunning}
                                         startIcon={isRunning ? <CircularProgress size={16} /> : undefined}
                                     >
