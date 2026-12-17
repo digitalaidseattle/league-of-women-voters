@@ -7,6 +7,7 @@ import { corsResponse } from "../../shared/corsResponse.ts";
 import { errorResponse } from "../../shared/errorResponse.ts";
 import { resetSchedule } from "../../shared/resetSchedule.ts";
 import { standardResponse } from "../../shared/standardResponse.ts";
+import { notDueResponse } from "../../shared/notDueResponse.ts";
 import { Bill, Member } from "../../shared/types.ts";
 import { UpdateSchedule, UpdateScheduleDAO } from "../../shared/UpdateScheduleDAO.ts";
 
@@ -42,16 +43,16 @@ Deno.serve(async (req) => {
     const sched: UpdateSchedule = await updateScheduleDAO
       .getByName('bill_sponsors_update');
 
-    if (sched.next_update.getTime() > new Date().getTime()) {
-      console.info(`Not time to be updated`, sched.next_update);
-      return standardResponse(origin, `Not time to be updated`);
+    const notDue = notDueResponse(origin, sched);
+    if (notDue) {
+      return notDue;
     }
 
     const billsDao = BillsDAO.getInstance();
     const entities = await billsDao.findActiveLastUpdateBefore(sched.next_update, 'sponsors_update')
     if (entities.length === 0) {
       await resetSchedule(sched);
-      console.info(`Found nothing to update.  Nect scheduled check`, sched.next_update);
+      console.info(`Found nothing to update.  Next scheduled check`, sched.next_update);
       return standardResponse(origin, `Found nothing to update. Next check ${sched.next_update}`);
     }
 
