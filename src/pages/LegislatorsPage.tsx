@@ -8,7 +8,7 @@ import { useContext, useEffect, useState } from 'react';
 import { NavLink, useNavigate } from "react-router-dom";
 
 // material-ui
-import { ExportOutlined, HomeOutlined, ReloadOutlined } from "@ant-design/icons";
+import { ExpandAltOutlined, ExportOutlined, HomeOutlined, ReloadOutlined } from "@ant-design/icons";
 import { Breadcrumbs, Card, CardHeader, IconButton, Tooltip, Typography } from '@mui/material';
 import { DataGrid, GridColDef, GridFilterModel, GridRenderCellParams, Toolbar, useGridApiRef } from "@mui/x-data-grid";
 
@@ -41,21 +41,49 @@ export const LegislatorsPage = () => {
   const columns: GridColDef[] =
     [
       {
+        field: "actions",
+        headerName: "",
+        width: 90,
+        align: "center",
+        headerAlign: "center",
+        sortable: false,
+        filterable: false,
+        disableColumnMenu: true,
+        renderCell: (params) => (
+          <Tooltip title="View legislator">
+            <IconButton
+              color="primary"
+              size="small"
+              aria-label="View legislator"
+              onClick={(event) => {
+                event.stopPropagation();
+                navigate(`/legislator/${params.row.Id}`);
+              }}
+            >
+              <ExpandAltOutlined />
+            </IconButton>
+          </Tooltip>
+        )
+      },
+      {
         field: "Name",
         headerName: "Name",
-        width: 200,
+        minWidth: 160,
+        flex: 1,
         type: "string"
       },
       {
         field: "FirstName",
         headerName: "First Name",
-        width: 200,
+        minWidth: 120,
+        flex: 0.8,
         type: "string"
       },
       {
         field: "LastName",
         headerName: "Last Name",
-        width: 200,
+        minWidth: 120,
+        flex: 0.8,
         type: "string"
       },
       {
@@ -79,7 +107,8 @@ export const LegislatorsPage = () => {
       {
         field: "Email",
         headerName: "Email",
-        width: 250,
+        minWidth: 200,
+        flex: 1.2,
         type: "string"
       },
       {
@@ -91,7 +120,8 @@ export const LegislatorsPage = () => {
       {
         field: "LegislativeAssistant",
         headerName: "Leg. Assistant",
-        width: 3000,
+        minWidth: 180,
+        flex: 1,
         type: "string",
         filterable: false,
         sortable: false,
@@ -105,7 +135,7 @@ export const LegislatorsPage = () => {
   }, [chamber, paginationModel, filterModel]);
 
   function refresh() {
-    setLoading(false);
+    setLoading(true);
     LegislatorService.getInstance()
       .getAll()
       .then(data => {
@@ -168,8 +198,8 @@ export const LegislatorsPage = () => {
   function exportData() {
     setLoading(true);
     LegislatorService.getInstance()
-      .exportData(createQueryModel())
-      .then(() => notifications.success('Bills exported successfully'))
+      .exportData(createQueryModel(), apiRef.current!.getVisibleColumns().map(col => col.headerName ?? col.field))
+      .then(() => notifications.success('Legislators exported successfully'))
       .catch(err => {
         notifications.error('Error exporting legislators.');
         console.error('Error exporting legislators:', err);

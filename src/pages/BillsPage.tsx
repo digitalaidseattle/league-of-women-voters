@@ -8,9 +8,8 @@ import { useContext, useEffect, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 
 import {
-  ExportOutlined,
-  HomeOutlined,
-  ReloadOutlined
+  ExpandAltOutlined,
+  HomeOutlined
 } from "@ant-design/icons";
 import {
   Breadcrumbs,
@@ -25,17 +24,16 @@ import {
   DataGrid,
   GridColDef,
   GridFilterModel,
-  Toolbar,
   useGridApiRef
 } from "@mui/x-data-grid";
 
 import { FilterItem, LoadingContext, PageInfo, QueryModel, useNotifications } from "@digitalaidseattle/core";
+import { GridSortModel } from "@mui/x-data-grid";
 import type { Bill } from "../api/bill";
 import { BillService } from "../api/billService";
-import { CHAMBER_TYPE, ChamberButtonGroup } from "../components/ChamberButtonGroup";
+import { CHAMBER_TYPE } from "../components/ChamberButtonGroup";
 import { LoadingOverlay } from "../components/LoadingOverlay";
-import { SearchField } from "../components/SearchField";
-import { GridSortModel } from "@mui/x-data-grid";
+import { SearchToolbar } from "../components/SearchToolbar";
 
 const PAGE_SIZE = 25;
 
@@ -61,25 +59,25 @@ export const BillsPage = () => {
     setLoading(true);
     BillService.getInstance()
       .find(createQueryModel())
-      .then(data => setPageInfo(data))
+      .then(async data => setPageInfo(data))
       .catch(err => {
         notifications.error('Error fetching bills.');
         console.error('Error fetching bills:', err);
       })
       .finally(() => setLoading(false));
-  };
+  }
 
   function exportData() {
     setLoading(true);
     BillService.getInstance()
-      .exportData(createQueryModel())
+      .exportData(createQueryModel(), apiRef.current!.getVisibleColumns().map(col => col.headerName ?? col.field))
       .then(() => notifications.success('Bills exported successfully'))
       .catch(err => {
         notifications.error('Error exporting bills.');
         console.error('Error exporting bills:', err);
       })
       .finally(() => setLoading(false));
-  };
+  }
 
   function createQueryModel(): QueryModel {
     const filterItems: FilterItem[] = [];
@@ -121,9 +119,42 @@ export const BillsPage = () => {
 
   const columns: GridColDef<Bill>[] = [
     {
+      field: "actions",
+      headerName: "",
+      width: 90,
+      align: "center",
+      headerAlign: "center",
+      sortable: false,
+      filterable: false,
+      disableColumnMenu: true,
+      renderCell: (params) => (
+        <Tooltip title="View bill">
+          <IconButton
+            color="primary"
+            size="small"
+            aria-label="View bill"
+            onClick={(event) => {
+              event.stopPropagation();
+              navigate(`/bill/${params.row.BillId}`);
+            }}
+          >
+            <ExpandAltOutlined />
+          </IconButton>
+        </Tooltip>
+      )
+    },
+    {
+      field: "OriginalAgency",
+      headerName: "Chamber",
+      width: 100,
+      type: "string",
+      filterable: false,
+      sortable: false,
+    },
+    {
       field: "id",
       headerName: "Bill",
-      width: 120,
+      width: 100,
       type: "string",
       renderCell: (params) => {
         const { row } = params;
@@ -208,26 +239,6 @@ export const BillsPage = () => {
     setChamber(value);
   }
 
-  function CustomToolbar() {
-    return (
-      <Toolbar>
-        <ChamberButtonGroup
-          chamber={chamber}
-          onChange={handleChamberChange} />
-        <SearchField value={search} onChange={(value) => setSearch(value)} />
-        <Tooltip title="Export">
-          <IconButton color="primary" size="small" onClick={exportData}>
-            <ExportOutlined />
-          </IconButton>
-        </Tooltip>
-        <Tooltip title="Refresh">
-          <IconButton color="primary" size="small" onClick={fetchData}>
-            <ReloadOutlined />
-          </IconButton>
-        </Tooltip>
-      </Toolbar>
-    );
-  }
 
   return (<>
     <LoadingOverlay loading={loading} />
@@ -258,8 +269,18 @@ export const BillsPage = () => {
         onFilterModelChange={setFilterModel}
 
         onRowDoubleClick={params => navigate(`/bill/${params.row.BillId}`)}
-        showToolbar={true}
-        slots={{ toolbar: CustomToolbar }}
+        showToolbar
+        slots={{ toolbar: SearchToolbar }}
+        slotProps={{
+          toolbar: {
+            chamber,
+            onChamberChange: handleChamberChange,
+            search,
+            onSearchChange: setSearch,
+            onExport: exportData,
+            onRefresh: fetchData
+          }
+        }}
       />
     </Card>
   </>
